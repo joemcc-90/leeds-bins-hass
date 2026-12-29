@@ -69,7 +69,14 @@ def find_bin_days(house_id, updated_at, old_data, cache_csv_file):
         _LOGGER.debug("Updated at - %s", updated_at)
         if last_modified <= updated_at:
             _LOGGER.debug("CSV file not updated since last check")
-            return old_data
+            # Re-pick the next dates from the cached rows so a collection that has
+            # passed rolls on to the next one, even if the council has not
+            # published a new CSV (e.g. over holidays).
+            cached = get_next_dates_from_cache(cache_csv_file, old_data, house_id)
+            if isinstance(cached, dict) and old_data and old_data.get("updated_at"):
+                # Keep the council file time so new uploads are still detected.
+                cached["updated_at"] = old_data["updated_at"]
+            return cached
     
     if int(response.headers.get("Content-Length", 0)) == 0:
         _LOGGER.debug("CSV file is 0 bytes")
